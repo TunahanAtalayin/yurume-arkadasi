@@ -1,19 +1,20 @@
-import { Controller } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
 import { ActivitiesService } from './activities.service';
-import { Body, Post, Get } from '@nestjs/common';
-import { CreateActivityDto } from './create-activity.dto';  
+import { CreateActivityDto } from './create-activity.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+
 @Controller('activities')
+@UseGuards(JwtAuthGuard)
 export class ActivitiesController {
   constructor(private readonly service: ActivitiesService) {}
 
   @Post()
-  create(@Body() body: CreateActivityDto) {
-    return this.service.create(body);
+  create(@Body() body: CreateActivityDto, @Req() req: { user: { sub: string } }) {
+    return this.service.create(req.user.sub, body);
   }
 
   @Get()
-  findAll() {
-    return this.service.findAll();
+  findMine(@Req() req: { user: { sub: string } }) {
+    return this.service.findMine(req.user.sub);
   }
 }
-
