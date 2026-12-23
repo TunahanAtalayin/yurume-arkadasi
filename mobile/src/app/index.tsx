@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { Text, View ,Button} from "react-native";
 import { Pedometer } from "expo-sensors";
 
-const API = process.env.EXPO_PUBLIC_API_URL;
+import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 
 export default function Index() {
+  const { cikisYap } = useAuth();
   const [mesaj, setMesaj] = useState("Yükleniyor...");
   const [adim, setAdim] = useState(0);
   const [sensorDurumu, setSensorDurumu] = useState("kontrol ediliyor");
@@ -13,7 +15,7 @@ export default function Index() {
   const [baslangic, setBaslangic] = useState<number | null>(null);
   const [adimBaslangic, setAdimBaslangic] = useState(0);
   useEffect(() => {
-    fetch(`${API}/activities`)
+    apiFetch("/activities")
       .then((r) => r.json())
       .then((veri) => setMesaj(`Sunucuda ${veri.length} aktivite var`))
       .catch(() => setMesaj("Sunucuya ulaşılamadı"));
@@ -57,9 +59,8 @@ export default function Index() {
 
   const kaydet = async () => {
   try {
-    const r = await fetch(`${API}/activities`, {
+    const r = await apiFetch("/activities", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         type: "walk",
         startedAt: new Date().toISOString(),
@@ -94,6 +95,8 @@ return (
     <Button title={aktif ? "Bitir" : "Başlat"} onPress={aktif ? bitir : baslat} />
     <Text style={{ color: "#555555" }}>{sensorDurumu}</Text>
     <Button title="Test aktivitesi kaydet" onPress={kaydet} />
+    <View style={{ height: 20 }} />
+    <Button title="Çıkış yap" onPress={cikisYap} />
   </View>
 );
 }
