@@ -7,7 +7,7 @@ import { AppService } from './app.service';
 import { ActivitiesModule } from './activities/activities.module';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
-
+import { RotaModule } from './rota/rota.module';
 @Module({
   imports: [
     // .env dosyasını okur, isGlobal ile her modülde kullanılabilir yapar.
@@ -22,6 +22,7 @@ import { AuthModule } from './auth/auth.module';
     ActivitiesModule,
     UsersModule,
     AuthModule,
+    RotaModule,
   ],
   controllers: [AppController],
   providers: [AppService],
