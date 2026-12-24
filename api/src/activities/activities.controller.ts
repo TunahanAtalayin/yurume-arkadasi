@@ -17,4 +17,9 @@ export class ActivitiesController {
   findMine(@Req() req: { user: { sub: string } }) {
     return this.service.findMine(req.user.sub);
   }
+
+  @Get('ozet')
+  ozet(@Req() req: { user: { sub: string } }) {
+    return this.service.ozet(req.user.sub);
+}
 }

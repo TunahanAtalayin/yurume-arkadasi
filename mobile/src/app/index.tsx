@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState,useRef } from "react";
 import { Text, View ,Button} from "react-native";
 import { Pedometer } from "expo-sensors";
-
+import * as Location from "expo-location";
+import { useKeepAwake } from "expo-keep-awake";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-
+import { haversineM } from "@/lib/mesafe";
 export default function Index() {
+  useKeepAwake();
   const { cikisYap } = useAuth();
   const [mesaj, setMesaj] = useState("Yükleniyor...");
   const [adim, setAdim] = useState(0);
@@ -14,6 +16,12 @@ export default function Index() {
   const [sure, setSure] = useState(0);
   const [baslangic, setBaslangic] = useState<number | null>(null);
   const [adimBaslangic, setAdimBaslangic] = useState(0);
+  const [noktalar, setNoktalar] = useState<[number, number][]>([]); // [boylam, enlem]
+  const [konumDurumu, setKonumDurumu] = useState("hazır");
+  const konumAbonesi = useRef<Location.LocationSubscription | null>(null);
+  const [mesafeM, setMesafeM] = useState(0);
+  const sonNokta = useRef<{ koord: [number, number]; zaman: number } | null>(null);
+  useEffect(() => () => konumAbonesi.current?.remove(), []);
   useEffect(() => {
     apiFetch("/activities")
       .then((r) => r.json())
@@ -45,36 +53,66 @@ export default function Index() {
 }, [aktif, baslangic]);
 
 
-  const baslat = () => {
+const baslat = async () => {
+  const izin = await Location.requestForegroundPermissionsAsync();
+  if (!izin.granted) {
+    setKonumDurumu("Konum izni verilmedi");
+    return;
+  }
+  setKonumDurumu("Takip ediliyor");
+  setNoktalar([]);
+  setMesafeM(0);
+  sonNokta.current = null;
   setBaslangic(Date.now());
   setAdimBaslangic(adim);
   setSure(0);
   setAktif(true);
-  };
+  konumAbonesi.current = await Location.watchPositionAsync(
+  { accuracy: Location.Accuracy.High, distanceInterval: 1, timeInterval: 1000 },
+  (k) => {
+    if (k.coords.accuracy != null && k.coords.accuracy > 25) return;
+    const yeni: [number, number] = [k.coords.longitude, k.coords.latitude];
+    const son = sonNokta.current;
+    if (son) {
+      const d = haversineM(son.koord, yeni);
+      const dt = (k.timestamp - son.zaman) / 1000;
+      if (d < 2) return;
+      if (dt > 0 && d / dt > 6) return;
+      setMesafeM((m) => m + d);
+    }
+    sonNokta.current = { koord: yeni, zaman: k.timestamp };
+    setNoktalar((o) => [...o, yeni]);
+  }
+);
+};
 
-  const bitir = () => {
-    setAktif(false);
-  };  
 
 
-  const kaydet = async () => {
+const bitir = async () => {
+  setAktif(false);
+  konumAbonesi.current?.remove();
+  konumAbonesi.current = null;
+  setKonumDurumu("Durdu");
+  if (baslangic === null) return;
+
+  setMesaj("Kaydediliyor...");
   try {
     const r = await apiFetch("/activities", {
       method: "POST",
       body: JSON.stringify({
         type: "walk",
-        startedAt: new Date().toISOString(),
-        durationSec: 300,
-        steps: 450,
-        distanceM: 350,
-        calories: 20,
-        path: {
-          type: "LineString",
-          coordinates: [[39.49, 39.75], [39.491, 39.751]],
-        },
+        startedAt: new Date(baslangic).toISOString(),
+        durationSec: Math.max(1, Math.round((Date.now() - baslangic) / 1000)),
+        steps: Math.max(0, adim - adimBaslangic),
+        distanceM: Math.round(mesafeM),
+        path:
+          noktalar.length >= 2
+            ? { type: "LineString", coordinates: noktalar }
+            : undefined,
       }),
     });
-    setMesaj(r.ok ? "Kaydedildi ✅" : "Hata: " + r.status);
+    const veri = await r.json();
+    setMesaj(r.ok ? `Kaydedildi ✅ ${veri.calories} kcal` : "Hata: " + r.status);
   } catch {
     setMesaj("Sunucuya ulaşılamadı");
   }
@@ -92,9 +130,11 @@ return (
     <Text style={{ fontSize: 20, color: "#000000" }}>Adım: {adim}</Text>
     <Text style={{ fontSize: 20, color: "#000000" }}>Süre: {sure} sn</Text>
     <Text style={{ fontSize: 20, color: "#000000" }}>Yürüyüş adımı: {adim - adimBaslangic}</Text>
+    <Text style={{ fontSize: 20, color: "#000000" }}>Konum noktası: {noktalar.length}</Text>
+    <Text style={{ fontSize: 20, color: "#000000" }}>Mesafe: {Math.round(mesafeM)} m</Text>
+    <Text style={{ color: "#555555" }}>{konumDurumu}</Text>
     <Button title={aktif ? "Bitir" : "Başlat"} onPress={aktif ? bitir : baslat} />
     <Text style={{ color: "#555555" }}>{sensorDurumu}</Text>
-    <Button title="Test aktivitesi kaydet" onPress={kaydet} />
     <View style={{ height: 20 }} />
     <Button title="Çıkış yap" onPress={cikisYap} />
   </View>
