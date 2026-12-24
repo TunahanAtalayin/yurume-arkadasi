@@ -1,3 +1,4 @@
+// Kim giriş yapmış bilgisini tutar. Ekranlar useAuth() ile buna ulaşır.
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import * as SecureStore from "expo-secure-store";
 import { apiFetch, jetonKaydet, jetonOku, jetonSil } from "./api";
@@ -20,6 +21,7 @@ type KayitVerisi = {
   city?: string;
 };
 
+// useAuth() çağıran ekranların kullanabileceği şeyler.
 type AuthDegerleri = {
   yukleniyor: boolean;
   kullanici: Kullanici | null;
@@ -30,10 +32,12 @@ type AuthDegerleri = {
 
 const AuthContext = createContext<AuthDegerleri | null>(null);
 
+// Uygulamayı sarar ve giriş bilgisini içerideki ekranlara dağıtır.
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [yukleniyor, setYukleniyor] = useState(true);
   const [kullanici, setKullanici] = useState<Kullanici | null>(null);
 
+  // Uygulama açılınca telefonda kayıtlı giriş varsa geri yükler.
   useEffect(() => {
     (async () => {
       try {
@@ -51,9 +55,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const r = await apiFetch(yol, { method: "POST", body: JSON.stringify(govde) });
       const j = await r.json();
       if (!r.ok) {
+        // Kural hatalarında sunucu birden çok mesajı liste olarak yollar.
         const m = j?.message;
         return Array.isArray(m) ? m.join(", ") : m ?? "Bir hata oldu";
       }
+      // Başarılı: jetonu ve kullanıcıyı şifreli depoya yaz.
       await jetonKaydet(j.access_token);
       await SecureStore.setItemAsync(KULLANICI_ANAHTARI, JSON.stringify(j.user));
       setKullanici(j.user);
@@ -68,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const kayitOl = (veri: KayitVerisi) => istek("/auth/register", veri);
 
+  // Çıkış: telefondaki jetonu ve kullanıcıyı siler.
   async function cikisYap() {
     await jetonSil();
     await SecureStore.deleteItemAsync(KULLANICI_ANAHTARI);
@@ -81,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// Giriş bilgisine ulaşmanın kısa yolu.
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth, AuthProvider içinde kullanılmalı");

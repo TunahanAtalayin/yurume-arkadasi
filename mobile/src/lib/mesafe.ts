@@ -1,4 +1,6 @@
+// İki GPS noktası arasındaki mesafeyi hesaplar.
 const R = 6371000; // Dünya yarıçapı, metre
+// Dereceyi radyana çevirir, sin ve cos radyan ister.
 const rad = (d: number) => (d * Math.PI) / 180;
 
 // a ve b: [boylam, enlem]. İki nokta arası metre (Haversine)

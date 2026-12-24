@@ -1,3 +1,4 @@
+// Ana modül: bütün parçaları birleştirir ve veri tabanına bağlanır.
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
@@ -9,7 +10,9 @@ import { AuthModule } from './auth/auth.module';
 
 @Module({
   imports: [
+    // .env dosyasını okur, isGlobal ile her modülde kullanılabilir yapar.
     ConfigModule.forRoot({ isGlobal: true }),
+    // MongoDB Atlas'a bağlanır. Adres .env içindeki MONGODB_URI'den gelir.
     MongooseModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({

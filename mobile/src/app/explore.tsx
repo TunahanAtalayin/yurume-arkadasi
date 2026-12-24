@@ -1,8 +1,10 @@
+// İstatistik ekranı: bugün, son 7 gün, son 30 gün ve seri.
 import { useCallback, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { apiFetch } from "@/lib/api";
 
+// Sunucudan gelen toplamların şekli.
 type Toplam = {
   yuruyus: number;
   adim: number;
@@ -12,6 +14,7 @@ type Toplam = {
 };
 type Ozet = { bugun: Toplam; hafta: Toplam; ay: Toplam; streak: number };
 
+// Tek bir dönemin toplamlarını gösteren kutu.
 function Kart({ baslik, t }: { baslik: string; t: Toplam }) {
   return (
     <View style={{ borderWidth: 1, borderColor: "#c9d1d9", borderRadius: 8, padding: 16, gap: 4 }}>
@@ -29,6 +32,7 @@ export default function Istatistik() {
   const [ozet, setOzet] = useState<Ozet | null>(null);
   const [mesaj, setMesaj] = useState("Yükleniyor...");
 
+  // Sekmeye her girildiğinde sayıları yeniden çeker.
   useFocusEffect(
     useCallback(() => {
       apiFetch("/activities/ozet")

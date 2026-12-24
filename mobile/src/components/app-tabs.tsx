@@ -1,3 +1,4 @@
+// Alttaki sekmeler. name, src/app içindeki dosya adıyla birebir aynı olmalı.
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useColorScheme } from 'react-native';
 
@@ -20,6 +21,19 @@ export default function AppTabs() {
         />
       </NativeTabs.Trigger>
 
+
+      <NativeTabs.Trigger name="siralama">
+        <NativeTabs.Trigger.Label>Sıralama</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
+          src={require('@/assets/images/tabIcons/explore.png')}
+          renderingMode="template"
+        />
+      </NativeTabs.Trigger>
+
+
+
+      
+      {/* explore.tsx: şablondan kalan dosya adı, içi istatistik ekranı. */}
       <NativeTabs.Trigger name="explore">
         <NativeTabs.Trigger.Label>İstatistik</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon

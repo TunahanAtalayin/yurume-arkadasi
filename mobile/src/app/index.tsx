@@ -1,3 +1,4 @@
+// Ana ekran: adımı, süreyi ve mesafeyi ölçer, yürüyüş bitince sunucuya kaydeder.
 import { useEffect, useState,useRef } from "react";
 import { Text, View ,Button} from "react-native";
 import { Pedometer } from "expo-sensors";
@@ -7,22 +8,35 @@ import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { haversineM } from "@/lib/mesafe";
 export default function Index() {
+  // Bu ekran açıkken telefon kendiliğinden kapanmaz.
   useKeepAwake();
   const { cikisYap } = useAuth();
+  // Üstteki bilgi yazısı.
   const [mesaj, setMesaj] = useState("Yükleniyor...");
+  // Uygulama açıldığından beri sensörün saydığı adım.
   const [adim, setAdim] = useState(0);
   const [sensorDurumu, setSensorDurumu] = useState("kontrol ediliyor");
+  // Yürüyüş sürüyor mu?
   const [aktif, setAktif] = useState(false);
+  // Geçen süre, saniye.
   const [sure, setSure] = useState(0);
+  // Başlat'a basılan an, milisaniye.
   const [baslangic, setBaslangic] = useState<number | null>(null);
+  // Başlat'a basınca adım kaçtı? Yürüyüşün adımı = adim - adimBaslangic.
   const [adimBaslangic, setAdimBaslangic] = useState(0);
+  // Rotanın GPS noktaları.
   const [noktalar, setNoktalar] = useState<[number, number][]>([]); // [boylam, enlem]
   const [konumDurumu, setKonumDurumu] = useState("hazır");
+  // GPS dinlemesi. Durdurabilmek için saklanır.
   const konumAbonesi = useRef<Location.LocationSubscription | null>(null);
+  // Toplam mesafe, metre.
   const [mesafeM, setMesafeM] = useState(0);
+  // Kabul edilen son nokta ve zamanı.
   const sonNokta = useRef<{ koord: [number, number]; zaman: number } | null>(null);
+  // Ekran kapanırsa GPS dinlemesini de kapat.
   useEffect(() => () => konumAbonesi.current?.remove(), []);
   useEffect(() => {
+    // Ekran açılınca kullanıcının kayıt sayısını getirir.
     apiFetch("/activities")
       .then((r) => r.json())
       .then((veri) => setMesaj(`Sunucuda ${veri.length} aktivite var`))
@@ -45,6 +59,7 @@ export default function Index() {
 
 
   useEffect(() => {
+  // Yürüyüş sürerken süreyi saniyede bir günceller.
   if (!aktif || baslangic === null) return;
   const id = setInterval(() => {
     setSure(Math.floor((Date.now() - baslangic) / 1000));
@@ -53,6 +68,7 @@ export default function Index() {
 }, [aktif, baslangic]);
 
 
+// Başlat düğmesi: izin ister, sayaçları sıfırlar, GPS'i dinlemeye başlar.
 const baslat = async () => {
   const izin = await Location.requestForegroundPermissionsAsync();
   if (!izin.granted) {
@@ -67,16 +83,20 @@ const baslat = async () => {
   setAdimBaslangic(adim);
   setSure(0);
   setAktif(true);
+  // Her yeni GPS noktasında aşağıdaki fonksiyon çalışır.
   konumAbonesi.current = await Location.watchPositionAsync(
   { accuracy: Location.Accuracy.High, distanceInterval: 1, timeInterval: 1000 },
   (k) => {
+    // 1. süzgeç: 25 metreden fazla şaşabilen noktayı alma.
     if (k.coords.accuracy != null && k.coords.accuracy > 25) return;
     const yeni: [number, number] = [k.coords.longitude, k.coords.latitude];
     const son = sonNokta.current;
     if (son) {
       const d = haversineM(son.koord, yeni);
       const dt = (k.timestamp - son.zaman) / 1000;
+      // 2. süzgeç: 2 metreden kısa kıpırtı, dururken GPS'in oynamasıdır.
       if (d < 2) return;
+      // 3. süzgeç: saniyede 6 metreden hızlı zıplama gerçek değildir.
       if (dt > 0 && d / dt > 6) return;
       setMesafeM((m) => m + d);
     }
@@ -88,6 +108,7 @@ const baslat = async () => {
 
 
 
+// Bitir düğmesi: GPS'i durdurur, gerçek yürüyüşü sunucuya yollar.
 const bitir = async () => {
   setAktif(false);
   konumAbonesi.current?.remove();
@@ -103,9 +124,11 @@ const bitir = async () => {
         type: "walk",
         startedAt: new Date(baslangic).toISOString(),
         durationSec: Math.max(1, Math.round((Date.now() - baslangic) / 1000)),
+        // Kalori yollanmaz, onu sunucu hesaplar.
         steps: Math.max(0, adim - adimBaslangic),
         distanceM: Math.round(mesafeM),
         path:
+          // Çizgi için en az 2 nokta gerekir, yoksa rota yollanmaz.
           noktalar.length >= 2
             ? { type: "LineString", coordinates: noktalar }
             : undefined,

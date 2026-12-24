@@ -1,3 +1,4 @@
+// Yürüyüş modülü: bu klasördeki parçaları birbirine bağlar.
 
 import { AuthModule } from '../auth/auth.module';
 import { UsersModule } from '../users/users.module';
@@ -10,8 +11,11 @@ import { Activity, ActivitySchema } from './activity.schema';
   providers: [ActivitiesService],
   controllers: [ActivitiesController],
   imports: [
+  // activities koleksiyonunu bu modülde kullanılabilir yapar.
   MongooseModule.forFeature([{ name: Activity.name, schema: ActivitySchema }]),
+  // Jeton kontrolü (JwtAuthGuard) için gerekli.
   AuthModule,
+  // Kullanıcının kilosunu ve şehrini okumak için gerekli.
   UsersModule,
   ],
   

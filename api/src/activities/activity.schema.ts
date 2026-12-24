@@ -1,8 +1,11 @@
+// Veri tabanındaki yürüyüş kaydının şekli.
 import { Prop, Schema,SchemaFactory, raw } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
 
+// timestamps: createdAt ve updatedAt alanlarını otomatik ekler.
 @Schema({ timestamps: true })
 export class Activity {
+  // Yürüyüşün sahibi. index, kişiye göre aramayı hızlandırır.
   @Prop({ type: Types.ObjectId, ref: 'User', required: true, index: true })
   userId: Types.ObjectId;
 
@@ -24,6 +27,7 @@ export class Activity {
   @Prop({ default: 0 })
   calories: number;
 
+  // Rota, GeoJSON LineString biçiminde. Nokta sırası [boylam, enlem].
   @Prop(raw({
     type: { type: String, enum: ['LineString'], default: 'LineString' },
     coordinates: { type: [[Number]], default: [] },

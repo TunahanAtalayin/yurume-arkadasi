@@ -1,3 +1,4 @@
+// Giriş ve kayıt formu. Giriş yapmamış kişi bunu görür.
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -11,6 +12,7 @@ import {
 } from "react-native";
 import { useAuth } from "@/lib/auth";
 
+// Bütün yazı kutularının ortak görünümü.
 const girdi = {
   borderWidth: 1,
   borderColor: "#c9d1d9",
@@ -23,6 +25,7 @@ const girdi = {
 
 export function GirisEkrani() {
   const { girisYap, kayitOl } = useAuth();
+  // false: giriş formu, true: kayıt formu.
   const [kayitModu, setKayitModu] = useState(false);
   const [email, setEmail] = useState("");
   const [sifre, setSifre] = useState("");
@@ -30,8 +33,10 @@ export function GirisEkrani() {
   const [kilo, setKilo] = useState("70");
   const [sehir, setSehir] = useState("Erzincan");
   const [hata, setHata] = useState<string | null>(null);
+  // Cevap beklerken düğmeye tekrar basılmasın.
   const [bekliyor, setBekliyor] = useState(false);
 
+  // Moda göre giriş yapar ya da kayıt olur. Hata varsa ekranda gösterir.
   async function gonder() {
     setHata(null);
     setBekliyor(true);
@@ -45,6 +50,7 @@ export function GirisEkrani() {
         })
       : await girisYap(email.trim(), sifre);
     setBekliyor(false);
+    // null başarılı demek, yazı geldiyse hata mesajıdır.
     if (sonuc) setHata(sonuc);
   }
 
