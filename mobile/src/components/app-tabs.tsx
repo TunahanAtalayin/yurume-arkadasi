@@ -20,7 +20,16 @@ export default function AppTabs() {
           renderingMode="template"
         />
       </NativeTabs.Trigger>
+      
 
+            {/* harita.tsx: harita ve rota ekranı. */}
+      <NativeTabs.Trigger name="harita">
+        <NativeTabs.Trigger.Label>Harita</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
+          src={require('@/assets/images/tabIcons/explore.png')}
+          renderingMode="template"
+        />
+      </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="siralama">
         <NativeTabs.Trigger.Label>Sıralama</NativeTabs.Trigger.Label>
