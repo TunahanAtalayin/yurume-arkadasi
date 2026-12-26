@@ -3,10 +3,15 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { RotaController } from './rota.controller';
 import { RotaService } from './rota.service';
-
+import { MongooseModule } from '@nestjs/mongoose';
+import { Rota, RotaSchema } from './rota.schema';
 @Module({
   // Jeton kontrolü için gerekli.
-  imports: [AuthModule],
+    imports: [
+    AuthModule,
+    // routes koleksiyonunu bu modülde kullanılabilir yapar.
+    MongooseModule.forFeature([{ name: Rota.name, schema: RotaSchema }]),
+  ],
   controllers: [RotaController],
   providers: [RotaService],
 })

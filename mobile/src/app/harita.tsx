@@ -1,6 +1,6 @@
 // Harita ekranı: haritayı gösterir, iki nokta seçtirir.
 import { useEffect, useState } from "react";
-import { Button, Text, View } from "react-native";
+import { Button, Text, TextInput, View } from "react-native";
 import * as Location from "expo-location";
 import {
   Camera,
@@ -50,6 +50,9 @@ export default function Harita() {
   const [rota, setRota] = useState<Rota | null>(null);
   const [bekliyor, setBekliyor] = useState(false);
   const [hata, setHata] = useState("");
+    // Rotaya verilen isim ve kaydedildi mi bilgisi.
+  const [ad, setAd] = useState("");
+  const [kaydedildi, setKaydedildi] = useState(false);
 
   // Ekran açılınca konum izni ister, haritayı bulunduğun yere götürür.
   useEffect(() => {
@@ -77,6 +80,32 @@ export default function Harita() {
     setBit(null);
     setRota(null);
     setHata("");
+    setAd("");
+    setKaydedildi(false);
+  };
+
+  // Çizilen rotayı isimle sunucuya kaydeder.
+  const rotaKaydet = async () => {
+    if (!bas || !bit) return;
+    setBekliyor(true);
+    setHata("");
+    try {
+      const r = await apiFetch("/rota", {
+        method: "POST",
+        body: JSON.stringify({
+          ad: ad.trim(),
+          basBoylam: bas[0],
+          basEnlem: bas[1],
+          bitBoylam: bit[0],
+          bitEnlem: bit[1],
+        }),
+      });
+      if (r.ok) setKaydedildi(true);
+      else setHata("Kaydedilemedi, hata: " + r.status);
+    } catch {
+      setHata("Sunucuya ulaşılamadı");
+    }
+    setBekliyor(false);
   };
 
   // Seçilen iki noktayı sunucuya yollar, dönen yolu saklar.
@@ -119,6 +148,32 @@ export default function Harita() {
             {(rota.mesafeM / 1000).toFixed(2)} km, yaklaşık {Math.round(rota.sureSn / 60)} dakika
           </Text>
         )}
+                {/* Rota çizildiyse isim kutusu ve kaydet düğmesi. */}
+        {rota && !kaydedildi && (
+          <>
+            <TextInput
+              style={{
+                borderWidth: 1,
+                borderColor: "#c9d1d9",
+                borderRadius: 8,
+                padding: 10,
+                fontSize: 16,
+                color: "#111111",
+              }}
+              placeholder="Rotaya isim ver"
+              placeholderTextColor="#888888"
+              maxLength={60}
+              value={ad}
+              onChangeText={setAd}
+            />
+            <Button
+              title={bekliyor ? "Kaydediliyor..." : "Rotayı kaydet"}
+              onPress={rotaKaydet}
+              disabled={bekliyor || ad.trim().length < 2}
+            />
+          </>
+        )}
+        {kaydedildi && <Text style={{ color: "#1f7a4d" }}>Rota kaydedildi ✅</Text>}
         {hata !== "" && <Text style={{ color: "#c0392b" }}>{hata}</Text>}
         {bas && bit && !rota && (
           <Button
