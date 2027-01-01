@@ -9,9 +9,11 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, Types } from 'mongoose';
 import { Oy } from './oy.schema';
-    // routeVotes koleksiyonuna erişim.
+
+// routeVotes koleksiyonuna erişim.
 import { Rota } from './rota.schema';
 import { RotaKaydetDto } from './rota-kaydet.dto';
+import { RotaYakinDto } from './rota-yakin.dto';
 import { RotaHesaplaDto } from './rota-hesapla.dto';
 
 // foot-walking: yaya yolları. geojson: cevap nokta listesi olarak gelsin.
@@ -75,9 +77,10 @@ export class RotaService {
   }
 
   // Herkesin rotaları, en yüksek puanlı üstte. Puan eşitse çok oy alan önce. İlk 50.
-  async populer(userId: string) {
+  // filtre: hangi rotalar? Boşsa hepsi.
+  async populer(userId: string, filtre: Record<string, unknown> = {}) {
     const rotalar = await this.rotaModel
-      .find()
+      .find(filtre)
       .select('ad mesafeM puan oySayisi userId')
       .sort({ puan: -1, oySayisi: -1, createdAt: -1 })
       .limit(50)
@@ -96,6 +99,21 @@ export class RotaService {
       benimMi: String(r.userId) === userId,
       oyum: benimOylarim.get(r.id) ?? 0,
     }));
+  }
+    // Başlangıcı verilen noktanın çevresinde olan rotalar, yine en yüksek puanlı üstte.
+  yakin(userId: string, dto: RotaYakinDto) {
+    // MongoDB yarıçapı metre değil açı ister: metre / dünyanın yarıçapı.
+    const DUNYA_YARICAPI_M = 6378100;
+    return this.populer(userId, {
+      baslangic: {
+        $geoWithin: {
+          $centerSphere: [
+            [Number(dto.boylam), Number(dto.enlem)],
+            Number(dto.yaricapM) / DUNYA_YARICAPI_M,
+          ],
+        },
+      },
+    });
   }
   // Tek bir rota, noktalarıyla birlikte. Haritada yeniden açmak için.
   async getir(id: string) {
