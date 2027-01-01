@@ -27,6 +27,8 @@ type PopulerRota = {
   benimMi: boolean;
   oyum: number;
 };
+// Rota üzerindeki görüş noktası (view point).
+type Gorus = { id: string; konum: LngLat; aciklama: string; ekleyen: string };
 
 // Harita görüntüsünün adresi. OpenFreeMap: ücretsiz, anahtar istemez.
 const HARITA_STILI = "https://tiles.openfreemap.org/styles/liberty";
@@ -69,6 +71,15 @@ export default function Harita() {
   const [liste, setListe] = useState<KayitliRota[] | null>(null);
   // Herkesin rotaları, puana göre sıralı. null: liste kapalı.
   const [populer, setPopuler] = useState<PopulerRota[] | null>(null);
+  // Açık olan kayıtlı rotanın numarası. null: kayıtlı rota açık değil.
+  const [rotaId, setRotaId] = useState<string | null>(null);
+  // Açık rotanın görüş noktaları ve üstüne dokunulan nokta.
+  const [gorusler, setGorusler] = useState<Gorus[]>([]);
+  const [acikGorus, setAcikGorus] = useState<Gorus | null>(null);
+  // Yeni görüş noktası: rotada dokunulan yer, form açık mı, açıklama.
+  const [yeniYer, setYeniYer] = useState<LngLat | null>(null);
+  const [formAcik, setFormAcik] = useState(false);
+  const [aciklama, setAciklama] = useState("");
 
   // Ekran açılınca konum izni ister, haritayı bulunduğun yere götürür.
   useEffect(() => {
@@ -85,9 +96,14 @@ export default function Harita() {
     })();
   }, []);
 
-  // İlk dokunuş başlangıç, ikinci dokunuş bitiş olur.
+  // Kayıtlı rota açıksa dokunulan yer görüş noktası adayıdır.
+  // Değilse ilk dokunuş başlangıç, ikinci dokunuş bitiş olur.
   const dokun = (yer: LngLat) => {
-    if (!bas) setBas(yer);
+    if (rotaId) {
+      setYeniYer(yer);
+      setAcikGorus(null);
+      setHata("");
+    } else if (!bas) setBas(yer);
     else if (!bit) setBit(yer);
   };
 
@@ -98,6 +114,44 @@ export default function Harita() {
     setHata("");
     setAd("");
     setKaydedildi(false);
+    setRotaId(null);
+    setGorusler([]);
+    setAcikGorus(null);
+    formuKapat();
+  };
+
+  // Görüş noktası ekleme formunu kapatır.
+  const formuKapat = () => {
+    setYeniYer(null);
+    setFormAcik(false);
+    setAciklama("");
+  };
+
+  // Açık rotaya görüş noktası ekler.
+  const gorusEkle = async () => {
+    if (!rotaId || !yeniYer) return;
+    setBekliyor(true);
+    setHata("");
+    try {
+      const r = await apiFetch("/gorus", {
+        method: "POST",
+        body: JSON.stringify({
+          rotaId,
+          boylam: yeniYer[0],
+          enlem: yeniYer[1],
+          aciklama: aciklama.trim(),
+        }),
+      });
+      const veri = await r.json();
+      if (r.ok) {
+        setGorusler((eski) => [...eski, veri]);
+        setAcikGorus(veri);
+        formuKapat();
+      } else setHata(String(veri.message ?? "Hata: " + r.status));
+    } catch {
+      setHata("Sunucuya ulaşılamadı");
+    }
+    setBekliyor(false);
   };
     // Kayıtlı rotaların listesini açar, açıksa kapatır.
   const listeAcKapat = async () => {
@@ -172,6 +226,12 @@ export default function Harita() {
         setKaydedildi(true);
         setListe(null);
         setPopuler(null);
+        // Bu rotanın görüş noktalarını da getir.
+        setRotaId(id);
+        setAcikGorus(null);
+        formuKapat();
+        const g = await apiFetch(`/gorus/${id}`);
+        setGorusler(g.ok ? await g.json() : []);
       } else setHata("Rota açılamadı, hata: " + r.status);
     } catch {
       setHata("Sunucuya ulaşılamadı");
@@ -195,7 +255,12 @@ export default function Harita() {
           bitEnlem: bit[1],
         }),
       });
-      if (r.ok) setKaydedildi(true);
+      if (r.ok) {
+        // Kaydedilen rotanın numarası, hemen görüş noktası eklenebilsin diye saklanır.
+        const veri = await r.json();
+        setRotaId(veri.id);
+        setKaydedildi(true);
+      }
       else setHata("Kaydedilemedi, hata: " + r.status);
     } catch {
       setHata("Sunucuya ulaşılamadı");
@@ -228,7 +293,9 @@ export default function Harita() {
   };
 
 
-  const yazi = !bas
+  const yazi = rotaId
+    ? "View point eklemek için rotaya dokun"
+    : !bas
     ? "Başlangıç için haritaya dokun"
     : !bit
       ? "Şimdi bitiş noktasına dokun"
@@ -269,6 +336,42 @@ export default function Harita() {
           </>
         )}
         {kaydedildi && <Text style={{ color: "#1f7a4d" }}>Kayıtlı rota: {ad} ✅</Text>}
+     
+        {/* Rotaya dokununca önce düğme, düğmeye basınca açıklama kutusu çıkar. */}
+        {yeniYer && !formAcik && (
+          <Button title="View point ekle" onPress={() => setFormAcik(true)} disabled={bekliyor} />
+        )}
+        {yeniYer && formAcik && (
+          <>
+            <TextInput
+              style={{
+                borderWidth: 1,
+                borderColor: "#c9d1d9",
+                borderRadius: 8,
+                padding: 10,
+                fontSize: 16,
+                color: "#111111",
+              }}
+              placeholder="Burada ne görülüyor?"
+              placeholderTextColor="#888888"
+              maxLength={200}
+              value={aciklama}
+              onChangeText={setAciklama}
+            />
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Button title="Vazgeç" onPress={formuKapat} disabled={bekliyor} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button
+                  title={bekliyor ? "Ekleniyor..." : "Kaydet"}
+                  onPress={gorusEkle}
+                  disabled={bekliyor || aciklama.trim().length < 2}
+                />
+              </View>
+            </View>
+          </>
+        )}
         {hata !== "" && <Text style={{ color: "#c0392b" }}>{hata}</Text>}
         {bas && bit && !rota && (
           <Button
@@ -380,7 +483,49 @@ export default function Harita() {
         )}
         {bas && <Isaret yer={bas} renk="#1f7a4d" />}
         {bit && <Isaret yer={bit} renk="#c0392b" />}
+        {/* Görüş noktaları: dokununca açıklaması yukarıda görünür. */}
+               {gorusler.map((g) => (
+          // Dokunma Marker'ın kendisine yazılır, içindeki düğme haritada çalışmıyor.
+          <Marker
+            key={g.id}
+            id={g.id}
+            lngLat={g.konum}
+            onPress={(e) => {
+              // Dokunma alttaki haritaya da geçmesin, yoksa "View point ekle" açılıyor.
+              e.stopPropagation();
+              setAcikGorus(g);
+              formuKapat();
+            }}
+          >
+            <View style={{ backgroundColor: "#ffffff", borderRadius: 20, padding: 8 }}>
+              <Text style={{ fontSize: 20 }}>📷</Text>
+            </View>
+          </Marker>
+        ))}
+        {/* Yeni eklenecek nokta. */}
+        {yeniYer && <Isaret yer={yeniYer} renk="#e0a000" />}
       </Map>
+            {/* Dokunulan view point'in kartı. Haritanın üstünde, altta durur. */}
+      {acikGorus && (
+        <View
+          style={{
+            position: "absolute",
+            left: 16,
+            right: 16,
+            bottom: 110,
+            backgroundColor: "#ffffff",
+            borderRadius: 12,
+            padding: 16,
+            gap: 8,
+            elevation: 6,
+          }}
+        >
+          {/* Fotoğraf buraya gelecek. */}
+          <Text style={{ fontSize: 18, color: "#111111" }}>{acikGorus.aciklama}</Text>
+          <Text style={{ color: "#555555" }}>Ekleyen: {acikGorus.ekleyen}</Text>
+          <Button title="Kapat" onPress={() => setAcikGorus(null)} />
+        </View>
+      )}
     </View>
   );
 }

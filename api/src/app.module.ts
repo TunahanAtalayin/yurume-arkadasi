@@ -8,6 +8,7 @@ import { ActivitiesModule } from './activities/activities.module';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { RotaModule } from './rota/rota.module';
+import { GorusModule } from './gorus/gorus.module';
 @Module({
   imports: [
     // .env dosyasını okur, isGlobal ile her modülde kullanılabilir yapar.
@@ -23,8 +24,10 @@ import { RotaModule } from './rota/rota.module';
     UsersModule,
     AuthModule,
     RotaModule,
+    // Rota üzerindeki görüş noktaları.
+    GorusModule,
   ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule {}
