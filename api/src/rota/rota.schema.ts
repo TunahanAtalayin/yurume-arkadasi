@@ -30,6 +30,13 @@ export class Rota {
 
   @Prop({ required: true })
   sureSn: number;
+
+  // Yıldızların ortalaması ve oy sayısı. Sıralarken her seferinde oyları saymamak için burada durur.
+  @Prop({ default: 0 })
+  puan: number;
+
+  @Prop({ default: 0 })
+  oySayisi: number;
 }
 
 export const RotaSchema = SchemaFactory.createForClass(Rota);

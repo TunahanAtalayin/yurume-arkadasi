@@ -17,6 +17,16 @@ import { apiFetch } from "@/lib/api";
 type Rota = { noktalar: LngLat[]; mesafeM: number; sureSn: number };
 // Kayıtlı rota listesindeki tek satır. Noktalar burada yok, açınca gelir.
 type KayitliRota = { _id: string; ad: string; mesafeM: number };
+// Herkesin rotalarındaki tek satır. oyum: verdiğim yıldız, 0 ise oy vermedim.
+type PopulerRota = {
+  id: string;
+  ad: string;
+  mesafeM: number;
+  puan: number;
+  oySayisi: number;
+  benimMi: boolean;
+  oyum: number;
+};
 
 // Harita görüntüsünün adresi. OpenFreeMap: ücretsiz, anahtar istemez.
 const HARITA_STILI = "https://tiles.openfreemap.org/styles/liberty";
@@ -57,6 +67,8 @@ export default function Harita() {
   const [kaydedildi, setKaydedildi] = useState(false);
     // Kayıtlı rotalar. null: liste kapalı.
   const [liste, setListe] = useState<KayitliRota[] | null>(null);
+  // Herkesin rotaları, puana göre sıralı. null: liste kapalı.
+  const [populer, setPopuler] = useState<PopulerRota[] | null>(null);
 
   // Ekran açılınca konum izni ister, haritayı bulunduğun yere götürür.
   useEffect(() => {
@@ -90,6 +102,7 @@ export default function Harita() {
     // Kayıtlı rotaların listesini açar, açıksa kapatır.
   const listeAcKapat = async () => {
     if (liste) return setListe(null);
+    setPopuler(null);
     setHata("");
     try {
       const r = await apiFetch("/rota/benim");
@@ -98,6 +111,46 @@ export default function Harita() {
     } catch {
       setHata("Sunucuya ulaşılamadı");
     }
+  };
+
+  // Herkesin rotalarını puana göre açar, açıksa kapatır.
+  const populerAcKapat = async () => {
+    if (populer) return setPopuler(null);
+    setListe(null);
+    setHata("");
+    try {
+      const r = await apiFetch("/rota/populer");
+      if (r.ok) setPopuler(await r.json());
+      else setHata("Liste alınamadı, hata: " + r.status);
+    } catch {
+      setHata("Sunucuya ulaşılamadı");
+    }
+  };
+
+  // Rotaya 1-5 yıldız verir, dönen yeni ortalamayı listede günceller.
+  const oyVer = async (id: string, deger: number) => {
+    setBekliyor(true);
+    setHata("");
+    try {
+      const r = await apiFetch(`/rota/${id}/oy`, {
+        method: "POST",
+        body: JSON.stringify({ deger }),
+      });
+      const veri = await r.json();
+      if (r.ok) {
+        setPopuler(
+          (eski) =>
+            eski?.map((p) =>
+              p.id === id
+                ? { ...p, puan: veri.puan, oySayisi: veri.oySayisi, oyum: deger }
+                : p
+            ) ?? null
+        );
+      } else setHata(String(veri.message ?? "Hata: " + r.status));
+    } catch {
+      setHata("Sunucuya ulaşılamadı");
+    }
+    setBekliyor(false);
   };
 
   // Listeden seçilen rotayı noktalarıyla getirir ve haritada gösterir.
@@ -118,6 +171,7 @@ export default function Harita() {
         setAd(veri.ad);
         setKaydedildi(true);
         setListe(null);
+        setPopuler(null);
       } else setHata("Rota açılamadı, hata: " + r.status);
     } catch {
       setHata("Sunucuya ulaşılamadı");
@@ -224,11 +278,62 @@ export default function Harita() {
           />
         )}
         {bas && <Button title="Temizle" onPress={temizle} disabled={bekliyor} />}
-        <Button
-          title={liste ? "Listeyi kapat" : "Kayıtlı rotalarım"}
-          onPress={listeAcKapat}
-          disabled={bekliyor}
-        />
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Button
+              title={liste ? "Kapat" : "Rotalarım"}
+              onPress={listeAcKapat}
+              disabled={bekliyor}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button
+              title={populer ? "Kapat" : "Herkesin rotaları"}
+              onPress={populerAcKapat}
+              disabled={bekliyor}
+            />
+          </View>
+        </View>
+        {/* Herkesin rotaları. Yazıya dokununca haritada açılır, altında yıldızlar. */}
+        {populer && (
+          <ScrollView style={{ maxHeight: 260 }}>
+            {populer.length === 0 && <Text style={{ color: "#555555" }}>Henüz rota yok</Text>}
+            {populer.map((p) => (
+              <View
+                key={p.id}
+                style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: "#e8edf1" }}
+              >
+                <Pressable onPress={() => rotaAc(p.id)} disabled={bekliyor}>
+                  <Text style={{ fontSize: 16, color: "#111111" }}>{p.ad}</Text>
+                  <Text style={{ color: "#555555" }}>
+                    {(p.mesafeM / 1000).toFixed(2)} km ·{" "}
+                    {p.oySayisi > 0 ? `${p.puan} yıldız (${p.oySayisi} oy)` : "henüz oy yok"}
+                  </Text>
+                </Pressable>
+                {/* Kendi rotana oy verilmez. Verdiğin yıldız kadarı dolu görünür. */}
+                {p.benimMi ? (
+                  <Text style={{ color: "#555555" }}>Senin rotan</Text>
+                ) : (
+                  <View style={{ flexDirection: "row" }}>
+                    {[1, 2, 3, 4, 5].map((yildiz) => (
+                      <Pressable
+                        key={yildiz}
+                        onPress={() => oyVer(p.id, yildiz)}
+                        disabled={bekliyor}
+                        accessibilityLabel={`${yildiz} yıldız ver`}
+                        style={{ paddingVertical: 4, paddingRight: 12 }}
+                      >
+                        <Text style={{ fontSize: 30, color: yildiz <= p.oyum ? "#e0a000" : "#9aa5ae" }}>
+                          {yildiz <= p.oyum ? "★" : "☆"}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+              </View>
+            ))}
+          </ScrollView>
+        )}
         {/* Kayıtlı rotalar. Satıra dokununca haritada açılır. */}
         {liste && (
           <ScrollView style={{ maxHeight: 220 }}>

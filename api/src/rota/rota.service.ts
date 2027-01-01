@@ -1,8 +1,15 @@
 // OpenRouteService'e yaya rotası sorar.
-import { BadGatewayException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, Types } from 'mongoose';
+import { Oy } from './oy.schema';
+    // routeVotes koleksiyonuna erişim.
 import { Rota } from './rota.schema';
 import { RotaKaydetDto } from './rota-kaydet.dto';
 import { RotaHesaplaDto } from './rota-hesapla.dto';
@@ -17,6 +24,7 @@ export class RotaService {
     private config: ConfigService,
     // routes koleksiyonuna erişim.
     @InjectModel(Rota.name) private rotaModel: Model<Rota>,
+    @InjectModel(Oy.name) private oyModel: Model<Oy>,
   ) {}
 
   // Rotayı isimle kaydeder. Yolu telefondan almaz, kendisi yeniden hesaplar.
@@ -41,7 +49,54 @@ export class RotaService {
       .sort({ createdAt: -1 })
       .exec();
   }
+    // Bir rotaya 1-5 arası yıldız verir. Daha önce oy verdiyse yenisi eskisinin yerine geçer.
+  async oyVer(userId: string, id: string, deger: number) {
+    const r = isValidObjectId(id) ? await this.rotaModel.findById(id).exec() : null;
+    if (!r) throw new NotFoundException('Rota bulunamadı');
+    if (String(r.userId) === userId) throw new ForbiddenException('Kendi rotana oy veremezsin');
 
+    // upsert: oy varsa güncelle, yoksa yeni kayıt aç.
+    await this.oyModel.updateOne(
+      { rotaId: r._id, userId: new Types.ObjectId(userId) },
+      { $set: { deger } },
+      { upsert: true },
+    );
+
+    // Ortalamayı oyların kendisinden yeniden hesapla, sayı hiç kaymasın.
+    const [t] = await this.oyModel.aggregate([
+      { $match: { rotaId: r._id } },
+      { $group: { _id: null, puan: { $avg: '$deger' }, oySayisi: { $sum: 1 } } },
+    ]);
+    // Virgülden sonra tek basamak: 4.3 gibi.
+    const puan: number = Math.round((t?.puan ?? 0) * 10) / 10;
+    const oySayisi: number = t?.oySayisi ?? 0;
+    await this.rotaModel.updateOne({ _id: r._id }, { $set: { puan, oySayisi } });
+    return { puan, oySayisi };
+  }
+
+  // Herkesin rotaları, en yüksek puanlı üstte. Puan eşitse çok oy alan önce. İlk 50.
+  async populer(userId: string) {
+    const rotalar = await this.rotaModel
+      .find()
+      .select('ad mesafeM puan oySayisi userId')
+      .sort({ puan: -1, oySayisi: -1, createdAt: -1 })
+      .limit(50)
+      .exec();
+    // Bu rotalara benim verdiğim oylar.
+    const oylar = await this.oyModel
+      .find({ userId: new Types.ObjectId(userId), rotaId: { $in: rotalar.map((r) => r._id) } })
+      .exec();
+    const benimOylarim = new Map(oylar.map((o) => [String(o.rotaId), o.deger]));
+    return rotalar.map((r) => ({
+      id: r.id,
+      ad: r.ad,
+      mesafeM: r.mesafeM,
+      puan: r.puan,
+      oySayisi: r.oySayisi,
+      benimMi: String(r.userId) === userId,
+      oyum: benimOylarim.get(r.id) ?? 0,
+    }));
+  }
   // Tek bir rota, noktalarıyla birlikte. Haritada yeniden açmak için.
   async getir(id: string) {
     const r = isValidObjectId(id) ? await this.rotaModel.findById(id).exec() : null;
