@@ -1,6 +1,6 @@
 // Harita ekranı: haritayı gösterir, iki nokta seçtirir.
 import { useEffect, useState } from "react";
-import { Button, Text, TextInput, View } from "react-native";
+import { Button, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import * as Location from "expo-location";
 import {
   Camera,
@@ -15,6 +15,8 @@ import { apiFetch } from "@/lib/api";
 
 // Sunucudan gelen rotanın şekli.
 type Rota = { noktalar: LngLat[]; mesafeM: number; sureSn: number };
+// Kayıtlı rota listesindeki tek satır. Noktalar burada yok, açınca gelir.
+type KayitliRota = { _id: string; ad: string; mesafeM: number };
 
 // Harita görüntüsünün adresi. OpenFreeMap: ücretsiz, anahtar istemez.
 const HARITA_STILI = "https://tiles.openfreemap.org/styles/liberty";
@@ -53,6 +55,8 @@ export default function Harita() {
     // Rotaya verilen isim ve kaydedildi mi bilgisi.
   const [ad, setAd] = useState("");
   const [kaydedildi, setKaydedildi] = useState(false);
+    // Kayıtlı rotalar. null: liste kapalı.
+  const [liste, setListe] = useState<KayitliRota[] | null>(null);
 
   // Ekran açılınca konum izni ister, haritayı bulunduğun yere götürür.
   useEffect(() => {
@@ -83,6 +87,43 @@ export default function Harita() {
     setAd("");
     setKaydedildi(false);
   };
+    // Kayıtlı rotaların listesini açar, açıksa kapatır.
+  const listeAcKapat = async () => {
+    if (liste) return setListe(null);
+    setHata("");
+    try {
+      const r = await apiFetch("/rota/benim");
+      if (r.ok) setListe(await r.json());
+      else setHata("Liste alınamadı, hata: " + r.status);
+    } catch {
+      setHata("Sunucuya ulaşılamadı");
+    }
+  };
+
+  // Listeden seçilen rotayı noktalarıyla getirir ve haritada gösterir.
+  const rotaAc = async (id: string) => {
+    setBekliyor(true);
+    setHata("");
+    try {
+      const r = await apiFetch(`/rota/${id}`);
+      const veri = await r.json();
+      if (r.ok) {
+        const n: LngLat[] = veri.noktalar;
+        setRota({ noktalar: n, mesafeM: veri.mesafeM, sureSn: veri.sureSn });
+        // İlk nokta başlangıç, son nokta bitiş.
+        setBas(n[0]);
+        setBit(n[n.length - 1]);
+        setMerkez(n[0]);
+        // Zaten kayıtlı, isim kutusu tekrar çıkmasın.
+        setAd(veri.ad);
+        setKaydedildi(true);
+        setListe(null);
+      } else setHata("Rota açılamadı, hata: " + r.status);
+    } catch {
+      setHata("Sunucuya ulaşılamadı");
+    }
+    setBekliyor(false);
+  }; 
 
   // Çizilen rotayı isimle sunucuya kaydeder.
   const rotaKaydet = async () => {
@@ -173,7 +214,7 @@ export default function Harita() {
             />
           </>
         )}
-        {kaydedildi && <Text style={{ color: "#1f7a4d" }}>Rota kaydedildi ✅</Text>}
+        {kaydedildi && <Text style={{ color: "#1f7a4d" }}>Kayıtlı rota: {ad} ✅</Text>}
         {hata !== "" && <Text style={{ color: "#c0392b" }}>{hata}</Text>}
         {bas && bit && !rota && (
           <Button
@@ -183,6 +224,28 @@ export default function Harita() {
           />
         )}
         {bas && <Button title="Temizle" onPress={temizle} disabled={bekliyor} />}
+        <Button
+          title={liste ? "Listeyi kapat" : "Kayıtlı rotalarım"}
+          onPress={listeAcKapat}
+          disabled={bekliyor}
+        />
+        {/* Kayıtlı rotalar. Satıra dokununca haritada açılır. */}
+        {liste && (
+          <ScrollView style={{ maxHeight: 220 }}>
+            {liste.length === 0 && <Text style={{ color: "#555555" }}>Henüz kayıtlı rotan yok</Text>}
+            {liste.map((k) => (
+              <Pressable
+                key={k._id}
+                onPress={() => rotaAc(k._id)}
+                disabled={bekliyor}
+                style={{ paddingVertical: 12, borderBottomWidth: 1, borderColor: "#e8edf1" }}
+              >
+                <Text style={{ fontSize: 16, color: "#111111" }}>{k.ad}</Text>
+                <Text style={{ color: "#555555" }}>{(k.mesafeM / 1000).toFixed(2)} km</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
       </View>
       <Map
         style={{ flex: 1 }}
