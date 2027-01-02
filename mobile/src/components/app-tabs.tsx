@@ -50,6 +50,16 @@ export default function AppTabs() {
           renderingMode="template"
         />
       </NativeTabs.Trigger>
+
+
+            {/* ilanlar.tsx: yürüyüş ilanları. */}
+      <NativeTabs.Trigger name="ilanlar">
+        <NativeTabs.Trigger.Label>İlanlar</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
+          src={require('@/assets/images/tabIcons/explore.png')}
+          renderingMode="template"
+        />
+      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }

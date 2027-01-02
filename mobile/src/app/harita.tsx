@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Button, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import * as Location from "expo-location";
+import { useLocalSearchParams } from "expo-router";
 import {
   Camera,
   GeoJSONSource,
@@ -54,6 +55,8 @@ function Isaret({ yer, renk }: { yer: LngLat; renk: string }) {
 }
 
 export default function Harita() {
+    // İlandan gelindiyse açılacak rotanın numarası.
+  const { acilacak, t } = useLocalSearchParams<{ acilacak?: string; t?: string }>();
   // Haritanın ortası ve konum izni.
   const [merkez, setMerkez] = useState<LngLat>(ERZINCAN);
   const [izinVar, setIzinVar] = useState(false);
@@ -92,7 +95,8 @@ export default function Harita() {
         if (!izin.granted) return;
         setIzinVar(true);
         const k = await Location.getCurrentPositionAsync();
-        setMerkez([k.coords.longitude, k.coords.latitude]);
+        // İlandan rota açılıyorsa harita rotada kalsın, bulunduğum yere kaymasın.
+        if (!acilacak) setMerkez([k.coords.longitude, k.coords.latitude]);
       } catch {
         // Konum alınamazsa harita Erzincan'da kalır.
       }
@@ -258,6 +262,11 @@ export default function Harita() {
     }
     setBekliyor(false);
   }; 
+
+    // İlandaki "Rotayı gör"e basılınca o rotayı açar.
+  useEffect(() => {
+    if (acilacak) rotaAc(acilacak);
+  }, [acilacak, t]);
 
   // Çizilen rotayı isimle sunucuya kaydeder.
   const rotaKaydet = async () => {

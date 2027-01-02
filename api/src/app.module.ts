@@ -9,6 +9,7 @@ import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { RotaModule } from './rota/rota.module';
 import { GorusModule } from './gorus/gorus.module';
+import { IlanModule } from './ilan/ilan.module';
 @Module({
   imports: [
     // .env dosyasını okur, isGlobal ile her modülde kullanılabilir yapar.
@@ -26,8 +27,10 @@ import { GorusModule } from './gorus/gorus.module';
     RotaModule,
     // Rota üzerindeki görüş noktaları.
     GorusModule,
+    // Yürüyüş ilanları.
+    IlanModule,
   ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule {}
