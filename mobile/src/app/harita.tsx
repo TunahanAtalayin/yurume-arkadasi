@@ -71,6 +71,9 @@ export default function Harita() {
   const [liste, setListe] = useState<KayitliRota[] | null>(null);
   // Herkesin rotaları, puana göre sıralı. null: liste kapalı.
   const [populer, setPopuler] = useState<PopulerRota[] | null>(null);
+
+    // Kaç km çevreme bakılsın? 0: mesafeye bakma, hepsi.
+  const [yaricapKm, setYaricapKm] = useState(0);
   // Açık olan kayıtlı rotanın numarası. null: kayıtlı rota açık değil.
   const [rotaId, setRotaId] = useState<string | null>(null);
   // Açık rotanın görüş noktaları ve üstüne dokunulan nokta.
@@ -168,17 +171,34 @@ export default function Harita() {
   };
 
   // Herkesin rotalarını puana göre açar, açıksa kapatır.
-  const populerAcKapat = async () => {
+  const populerAcKapat = () => {
     if (populer) return setPopuler(null);
     setListe(null);
+    populerGetir(0);
+  };
+
+  // Rotaları puana göre getirir. km 0 değilse sadece o kadar çevremdekileri.
+  const populerGetir = async (km: number) => {
+    setBekliyor(true);
     setHata("");
     try {
-      const r = await apiFetch("/rota/populer");
-      if (r.ok) setPopuler(await r.json());
-      else setHata("Liste alınamadı, hata: " + r.status);
+      let yol = "/rota/populer";
+      if (km > 0) {
+        // Telefonun bildiği son konum hemen gelir, yoksa GPS'ten yenisini iste.
+        const k =
+          (await Location.getLastKnownPositionAsync()) ??
+          (await Location.getCurrentPositionAsync());
+        yol = `/rota/yakin?boylam=${k.coords.longitude}&enlem=${k.coords.latitude}&yaricapM=${km * 1000}`;
+      }
+      const r = await apiFetch(yol);
+      if (r.ok) {
+        setPopuler(await r.json());
+        setYaricapKm(km);
+      } else setHata("Liste alınamadı, hata: " + r.status);
     } catch {
-      setHata("Sunucuya ulaşılamadı");
+      setHata("Konum alınamadı ya da sunucuya ulaşılamadı");
     }
+    setBekliyor(false);
   };
 
   // Rotaya 1-5 yıldız verir, dönen yeni ortalamayı listede günceller.
@@ -398,9 +418,36 @@ export default function Harita() {
           </View>
         </View>
         {/* Herkesin rotaları. Yazıya dokununca haritada açılır, altında yıldızlar. */}
+                {/* Ne kadar çevreme bakılsın düğmeleri. Seçili olan koyu görünür. */}
+        {populer && (
+          <View style={{ flexDirection: "row", gap: 6 }}>
+            {[0, 1, 2, 5, 10].map((km) => (
+              <Pressable
+                key={km}
+                onPress={() => populerGetir(km)}
+                disabled={bekliyor}
+                style={{
+                  flex: 1,
+                  paddingVertical: 10,
+                  borderRadius: 8,
+                  alignItems: "center",
+                  backgroundColor: yaricapKm === km ? "#0b6e8a" : "#e8edf1",
+                }}
+              >
+                <Text style={{ color: yaricapKm === km ? "#ffffff" : "#111111" }}>
+                  {km === 0 ? "Hepsi" : `${km} km`}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
         {populer && (
           <ScrollView style={{ maxHeight: 260 }}>
-            {populer.length === 0 && <Text style={{ color: "#555555" }}>Henüz rota yok</Text>}
+            {populer.length === 0 && (
+              <Text style={{ color: "#555555" }}>
+                {yaricapKm === 0 ? "Henüz rota yok" : `${yaricapKm} km çevrende rota yok`}
+              </Text>
+            )}
             {populer.map((p) => (
               <View
                 key={p.id}
